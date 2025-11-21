@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>风控鹰眼 - 多Agent反洗钱监测系统</title>
+    <!-- 引入 Tailwind CSS 进行快速布局 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 FontAwesome 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 引入 ECharts 用于数据可视化 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.2/echarts.min.js"></script>
+    
+    <style>
+        /* 自定义深色模式样式，符合金融风控系统的专业感 */
+        body {
+            background-color: #0f172a; /* 深蓝黑色背景 */
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .nav-item.active {
+            background-color: #3b82f6;
+            color: white;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+        /* 模拟数据流动的动画 */
+        @keyframes pulse-flow {
+            0% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+            100% { opacity: 0.3; transform: scale(1); }
+        }
+        .agent-active {
+            animation: pulse-flow 2s infinite;
+            border-color: #10b981;
+        }
+        /* 隐藏滚动条但保留功能 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden">
+
+    <!-- 左侧导航栏 -->
+    <aside class="w-64 bg-slate-900 border-r border-slate-700 flex flex-col z-20">
+        <div class="h-16 flex items-center justify-center border-b border-slate-700">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-eye text-blue-500 text-2xl"></i>
+                <h1 class="text-xl font-bold tracking-wider">风控鹰眼 <span class="text-xs text-gray-400 block font-normal">HawkEye AML</span></h1>
+            </div>
+        </div>
+
+        <nav class="flex-1 py-6 px-3 space-y-2">
+            <a href="#" onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item active flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-800">
+                <i class="fa-solid fa-chart-line w-5"></i>
+                <span>实时监控驾驶舱</span>
+            </a>
+            <a href="#" onclick="switchTab('agents')" id="nav-agents" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-800">
+                <i class="fa-solid fa-network-wired w-5"></i>
+                <span>多Agent协同中心</span>
+            </a>
+            <a href="#" onclick="switchTab('investigation')" id="nav-investigation" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-800">
+                <i class="fa-solid fa-magnifying-glass-chart w-5"></i>
+                <span>可视化证据链溯源</span>
+            </a>
+            <a href="#" onclick="switchTab('settings')" id="nav-settings" class="nav-item flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 hover:bg-slate-800">
+                <i class="fa-solid fa-sliders w-5"></i>
+                <span>策略配置与设置</span>
+            </a>
+        </nav>
+
+        <div class="p-4 border-t border-slate-700">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center">
+                    <span class="font-bold">孙</span>
+                </div>
+                <div>
+                    <p class="text-sm font-medium">管理员: 孙千越</p>
+                    <p class="text-xs text-gray-400">金融科技学院</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 主内容区域 -->
+    <main class="flex-1 bg-slate-900 relative overflow-y-auto">
+        <!-- 顶部状态栏 -->
+        <header class="h-16 bg-slate-900/90 backdrop-blur sticky top-0 z-10 border-b border-slate-700 flex items-center justify-between px-8">
+            <div class="flex items-center gap-4 text-sm text-gray-400">
+                <span><i class="fa-solid fa-shield-halved text-green-500 mr-2"></i>系统运行状态：正常</span>
+                <span class="border-l border-slate-600 pl-4"><i class="fa-solid fa-clock mr-2"></i>上次数据同步：刚刚</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <button class="p-2 text-gray-400 hover:text-white relative">
+                    <i class="fa-solid fa-bell"></i>
+                    <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+                </button>
+                <button class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded text-sm transition-colors">
+                    导出每日报告
+                </button>
+            </div>
+        </header>
+
+        <!-- 页面 1: 实时监控驾驶舱 (Dashboard) -->
+        <div id="view-dashboard" class="p-8 space-y-6">
+            <!-- 核心指标卡片 -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-blue-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-400 text-sm">社交信号采集量/秒</p>
+                            <h3 class="text-2xl font-bold mt-1">680 条</h3>
+                        </div>
+                        <div class="p-2 bg-blue-500/20 rounded text-blue-400"><i class="fa-brands fa-twitter"></i></div>
+                    </div>
+                    <div class="mt-4 text-xs text-green-400 flex items-center">
+                        <i class="fa-solid fa-arrow-trend-up mr-1"></i> 较昨日 +12%
+                    </div>
+                </div>
+                
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-red-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-400 text-sm">今日高风险预警</p>
+                            <h3 class="text-2xl font-bold mt-1 text-red-500">42 起</h3>
+                        </div>
+                        <div class="p-2 bg-red-500/20 rounded text-red-400"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                    </div>
+                    <div class="mt-4 text-xs text-red-400 flex items-center">
+                        <i class="fa-solid fa-arrow-trend-up mr-1"></i> 短期高频转账异常
+                    </div>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-yellow-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-400 text-sm">博弈Agent拦截率</p>
+                            <h3 class="text-2xl font-bold mt-1 text-yellow-500">98.2%</h3>
+                        </div>
+                        <div class="p-2 bg-yellow-500/20 rounded text-yellow-400"><i class="fa-solid fa-chess-knight"></i></div>
+                    </div>
+                    <div class="mt-4 text-xs text-gray-400">
+                        策略迭代：v1.2.4 (自动更新)
+                    </div>
+                </div>
+
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-purple-500">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-400 text-sm">生成证据链报告</p>
+                            <h3 class="text-2xl font-bold mt-1">128 份</h3>
+                        </div>
+                        <div class="p-2 bg-purple-500/20 rounded text-purple-400"><i class="fa-solid fa-file-contract"></i></div>
+                    </div>
+                    <div class="mt-4 text-xs text-blue-400">
+                        司法接口同步中...
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主图表区域 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左侧：风险态势地图 & 趋势 -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="glass-panel p-6 rounded-xl">
+                        <h3 class="text-lg font-semibold mb-4 flex items-center">
+                            <i class="fa-solid fa-globe mr-2 text-blue-500"></i> 实时社交风控态势 (跨境/直播)
+                        </h3>
+                        <!-- ECharts 容器 -->
+                        <div id="riskMapChart" style="height: 350px;"></div>
+                    </div>
+                    
+                    <div class="glass-panel p-6 rounded-xl">
+                        <h3 class="text-lg font-semibold mb-4 flex items-center">
+                            <i class="fa-solid fa-wave-square mr-2 text-blue-500"></i> 交易量与风险信号相关性分析
+                        </h3>
+                        <div id="trendChart" style="height: 250px;"></div>
+                    </div>
+                </div>
+
+                <!-- 右侧：实时预警流 -->
+                <div class="glass-panel p-6 rounded-xl flex flex-col h-full">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center justify-between">
+                        <span><i class="fa-solid fa-list-ul mr-2 text-red-500"></i> 实时高风险捕捉</span>
+                        <span class="text-xs bg-red-900 text-red-200 px-2 py-1 rounded">Live</span>
+                    </h3>
+                    <div class="flex-1 overflow-y-auto space-y-4 pr-2">
+                        <!-- 预警条目 1 -->
+                        <div class="bg-slate-800/50 p-3 rounded border border-red-500/30 hover:bg-slate-800 transition cursor-pointer">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-red-400 text-sm font-bold">高风险: 暗语交易</span>
+                                <span class="text-xs text-gray-500">10:42:05</span>
+                            </div>
+                            <p class="text-xs text-gray-300 mb-1">检测到关键词 "冲量" + "茶叶费"</p>
+                            <div class="flex gap-2">
+                                <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">抖音直播</span>
+                                <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">虚拟币兑换</span>
+                            </div>
+                        </div>
+                        <!-- 预警条目 2 -->
+                        <div class="bg-slate-800/50 p-3 rounded border border-yellow-500/30 hover:bg-slate-800 transition cursor-pointer">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-yellow-400 text-sm font-bold">中风险: 异常归集</span>
+                                <span class="text-xs text-gray-500">10:41:12</span>
+                            </div>
+                            <p class="text-xs text-gray-300 mb-1">账户 User_9982 短时接收 50 笔小额转账</p>
+                            <div class="flex gap-2">
+                                <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">微信支付</span>
+                            </div>
+                        </div>
+                        <!-- 更多条目... -->
+                         <div class="bg-slate-800/50 p-3 rounded border border-red-500/30 hover:bg-slate-800 transition cursor-pointer">
+                            <div class="flex justify-between items-start mb-2">
+                                <span class="text-red-400 text-sm font-bold">高风险: 跨境对敲</span>
+                                <span class="text-xs text-gray-500">10:38:55</span>
+                            </div>
+                            <p class="text-xs text-gray-300 mb-1">IP(美国) 与 账户(中国) 操作频率异常同步</p>
+                            <div class="flex gap-2">
+                                <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">Telegram</span>
+                                <span class="text-xs bg-slate-700 px-2 py-0.5 rounded">USDT</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 页面 2: 多Agent协同中心 (Agents) -->
+        <div id="view-agents" class="hidden p-8">
+            <h2 class="text-2xl font-bold mb-6">多Agent 协同工作拓扑 (System Topology)</h2>
+            <div class="glass-panel p-10 rounded-xl relative min-h-[600px] flex items-center justify-center">
+                <!-- 背景网格线 -->
+                <div class="absolute inset-0 z-0 opacity-10" style="background-image: radial-gradient(#4b5563 1px, transparent 1px); background-size: 30px 30px;"></div>
+                
+                <!-- Agent 架构布局 (基于PDF第6页) -->
+                <div class="grid grid-cols-3 gap-12 z-10 w-full max-w-5xl">
+                    
+                    <!-- 1. 采集 Agent -->
+                    <div class="col-span-1 flex flex-col gap-4">
+                        <div class="bg-slate-800 border-2 border-blue-500 p-6 rounded-lg text-center agent-active shadow-lg shadow-blue-500/20">
+                            <div class="text-3xl mb-3 text-blue-400"><i class="fa-solid fa-satellite-dish"></i></div>
+                            <h3 class="font-bold text-lg">Agent 1: 跨域采集</h3>
+                            <p class="text-xs text-gray-400 mt-2">社交媒体 + 金融交易信号</p>
+                            <div class="mt-4 text-xs bg-slate-900 p-2 rounded text-left font-mono text-green-400">
+                                > 获取直播流...OK<br>
+                                > 解析Hash...OK
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 中间层: 预测与博弈 -->
+                    <div class="col-span-1 flex flex-col justify-center gap-12">
+                        <!-- 2. 预测 Agent -->
+                        <div class="bg-slate-800 border border-yellow-500 p-5 rounded-lg text-center relative">
+                            <div class="absolute -left-6 top-1/2 w-6 h-0.5 bg-gray-500"></div> <!-- 连接线 -->
+                            <div class="text-2xl mb-2 text-yellow-400"><i class="fa-solid fa-brain"></i></div>
+                            <h3 class="font-bold">Agent 2: 动态预测监管</h3>
+                            <p class="text-xs text-gray-400">神经符号融合模型</p>
+                        </div>
+                        
+                        <!-- 3. 博弈 Agent -->
+                        <div class="bg-slate-800 border border-purple-500 p-5 rounded-lg text-center relative">
+                            <div class="absolute -left-6 top-1/2 w-6 h-0.5 bg-gray-500"></div> <!-- 连接线 -->
+                            <div class="text-2xl mb-2 text-purple-400"><i class="fa-solid fa-chess"></i></div>
+                            <h3 class="font-bold">Agent 3: 强化博弈学习</h3>
+                            <p class="text-xs text-gray-400">对抗生成 / 策略演进</p>
+                        </div>
+                    </div>
+
+                    <!-- 右侧: 整合与反馈 -->
+                    <div class="col-span-1 flex flex-col gap-4 justify-between">
+                         <!-- 4. 整合 Agent -->
+                         <div class="bg-slate-800 border border-gray-400 p-5 rounded-lg text-center relative">
+                            <div class="absolute -left-6 top-1/2 w-6 h-0.5 bg-gray-500"></div>
+                            <div class="text-2xl mb-2 text-gray-300"><i class="fa-solid fa-database"></i></div>
+                            <h3 class="font-bold">Agent 4: 数据整合反馈</h3>
+                            <p class="text-xs text-gray-400">隐私计算 / 数据清洗</p>
+                        </div>
+
+                         <!-- 5. 可视化 Agent -->
+                         <div class="bg-slate-800 border-2 border-green-500 p-6 rounded-lg text-center shadow-lg shadow-green-500/20 mt-8 relative">
+                            <!-- 回路箭头 -->
+                            <div class="absolute -bottom-10 left-1/2 transform -translate-x-1/2 w-0.5 h-10 bg-green-500/50"></div>
+                            <div class="absolute -bottom-10 left-[-200%] right-1/2 h-0.5 bg-green-500/50"></div>
+                            
+                            <div class="text-3xl mb-3 text-green-400"><i class="fa-solid fa-file-shield"></i></div>
+                            <h3 class="font-bold text-lg">Agent 5: 证据链可视化</h3>
+                            <p class="text-xs text-gray-400 mt-2">生成司法级证据报告</p>
+                            <button class="mt-4 px-4 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700">查看最新产出</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 页面 3: 可视化证据链溯源 (Investigation) -->
+        <div id="view-investigation" class="hidden p-8 h-full flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">案件溯源: 案例 ID #2025-AML-X92</h2>
+                <div class="space-x-2">
+                    <span class="px-3 py-1 bg-red-500/20 text-red-400 rounded border border-red-500/50 text-sm">风险等级: 极高 (92/100)</span>
+                    <button class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded text-sm text-white"><i class="fa-solid fa-gavel mr-2"></i>生成冻结建议书</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-6 flex-1 min-h-0">
+                <!-- 左侧：关联图谱 -->
+                <div class="col-span-8 glass-panel rounded-xl p-4 flex flex-col">
+                    <div class="flex justify-between mb-2">
+                        <h3 class="font-semibold"><i class="fa-solid fa-circle-nodes text-blue-400 mr-2"></i>资金-社交 混合图谱</h3>
+                        <div class="text-xs text-gray-400">双击节点查看详情</div>
+                    </div>
+                    <div id="graphChart" class="flex-1 w-full bg-slate-800/50 rounded"></div>
+                </div>
+
+                <!-- 右侧：证据时间轴 -->
+                <div class="col-span-4 glass-panel rounded-xl p-6 overflow-y-auto">
+                    <h3 class="font-semibold mb-6"><i class="fa-solid fa-list-ol text-blue-400 mr-2"></i>证据链逻辑时间轴</h3>
+                    
+                    <div class="relative border-l-2 border-slate-600 ml-3 space-y-8">
+                        <!-- 事件 1 -->
+                        <div class="mb-8 ml-6 relative">
+                            <div class="absolute -left-[31px] bg-slate-900 border-2 border-blue-500 w-4 h-4 rounded-full"></div>
+                            <time class="mb-1 text-xs text-gray-400 block">2025-11-20 14:30</time>
+                            <h4 class="text-sm font-bold text-white">社交媒体暗语发布</h4>
+                            <p class="text-xs text-gray-400 mt-1">账号 @User_A 在直播间发送 "老地方，茶已备好" (置信度 95%)</p>
+                            <div class="mt-2 bg-slate-800 p-2 rounded text-xs border-l-2 border-blue-500">
+                                关联平台: 抖音直播
+                            </div>
+                        </div>
+
+                        <!-- 事件 2 -->
+                        <div class="mb-8 ml-6 relative">
+                            <div class="absolute -left-[31px] bg-slate-900 border-2 border-yellow-500 w-4 h-4 rounded-full"></div>
+                            <time class="mb-1 text-xs text-gray-400 block">2025-11-20 14:35</time>
+                            <h4 class="text-sm font-bold text-white">虚拟资产小额试探</h4>
+                            <p class="text-xs text-gray-400 mt-1">监测到 4 笔小额 USDT 转账至中间钱包。</p>
+                        </div>
+
+                        <!-- 事件 3 -->
+                        <div class="mb-8 ml-6 relative">
+                            <div class="absolute -left-[31px] bg-slate-900 border-2 border-red-500 w-4 h-4 rounded-full"></div>
+                            <time class="mb-1 text-xs text-gray-400 block">2025-11-20 15:00</time>
+                            <h4 class="text-sm font-bold text-red-400">资金归集与清洗</h4>
+                            <p class="text-xs text-gray-400 mt-1">资金分散后通过电商退款渠道回流至主账户 User_B。</p>
+                            <div class="mt-2 text-xs text-red-300">
+                                <i class="fa-solid fa-triangle-exclamation"></i> 触发 Agent 2 自动拦截阈值
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 页面 4: 设置 (略，占位) -->
+        <div id="view-settings" class="hidden p-8 text-center pt-20">
+            <i class="fa-solid fa-gear text-6xl text-gray-600 mb-4"></i>
+            <h2 class="text-xl">系统配置区域</h2>
+            <p class="text-gray-400">可以在此处调整 Agent 的敏感度阈值和隐私加密等级。</p>
+        </div>
+
+    </main>
+
+    <script>
+        // 页面切换逻辑
+        function switchTab(tabId) {
+            // 隐藏所有视图
+            ['dashboard', 'agents', 'investigation', 'settings'].forEach(id => {
+                document.getElementById('view-' + id).classList.add('hidden');
+                document.getElementById('nav-' + id).classList.remove('active');
+            });
+            // 显示选中视图
+            document.getElementById('view-' + tabId).classList.remove('hidden');
+            document.getElementById('nav-' + tabId).classList.add('active');
+            
+            // 如果切换到图表页面，需要重绘 ECharts 以适应尺寸
+            if (tabId === 'dashboard') {
+                setTimeout(() => {
+                    riskMapChart.resize();
+                    trendChart.resize();
+                }, 100);
+            }
+            if (tabId === 'investigation') {
+                setTimeout(() => {
+                    graphChart.resize();
+                }, 100);
+            }
+        }
+
+        // 初始化 Dashboard 图表
+        const riskMapChart = echarts.init(document.getElementById('riskMapChart'));
+        const riskMapOption = {
+            backgroundColor: 'transparent',
+            tooltip: { trigger: 'item' },
+            geo: {
+                map: 'world', // 这里实际需要引入世界地图json，为演示简化，我们用散点模拟
+                roam: true,
+                itemStyle: {
+                    areaColor: '#1e293b',
+                    borderColor: '#475569'
+                },
+                silent: true // 静态背景
+            },
+            // 使用散点模拟热力图效果 (无需额外地图文件)
+            xAxis: { show: false, min: 0, max: 100 },
+            yAxis: { show: false, min: 0, max: 100 },
+            series: [{
+                type: 'effectScatter',
+                coordinateSystem: 'cartesian2d',
+                data: [
+                    { value: [80, 50], name: '东南亚 (高危)', itemStyle: { color: '#ef4444' }, symbolSize: 20 },
+                    { value: [20, 60], name: '北美', itemStyle: { color: '#eab308' }, symbolSize: 10 },
+                    { value: [70, 70], name: '东欧', itemStyle: { color: '#3b82f6' }, symbolSize: 8 },
+                    { value: [85, 45], name: '某虚拟币节点', itemStyle: { color: '#ef4444' }, symbolSize: 15 }
+                ],
+                showEffectOn: 'render',
+                rippleEffect: { brushType: 'stroke' },
+                label: { show: true, position: 'right', formatter: '{b}', color: '#fff' }
+            }]
+        };
+        // 为了演示效果，我们用简单的气泡图代替复杂的地图，确保无报错
+        riskMapChart.setOption(riskMapOption);
+
+        const trendChart = echarts.init(document.getElementById('trendChart'));
+        const trendOption = {
+            backgroundColor: 'transparent',
+            tooltip: { trigger: 'axis' },
+            legend: { data: ['交易量', '风险信号'], textStyle: { color: '#94a3b8' } },
+            xAxis: { 
+                type: 'category', 
+                data: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00'],
+                axisLine: { lineStyle: { color: '#475569' } }
+            },
+            yAxis: { 
+                type: 'value', 
+                splitLine: { lineStyle: { color: '#334155' } },
+                axisLabel: { color: '#94a3b8' }
+            },
+            series: [
+                {
+                    name: '交易量',
+                    type: 'line',
+                    smooth: true,
+                    data: [120, 132, 101, 134, 290, 230],
+                    itemStyle: { color: '#3b82f6' },
+                    areaStyle: { color: 'rgba(59, 130, 246, 0.1)' }
+                },
+                {
+                    name: '风险信号',
+                    type: 'line',
+                    smooth: true,
+                    data: [2, 5, 2, 8, 45, 20],
+                    itemStyle: { color: '#ef4444' },
+                    lineStyle: { type: 'dashed' }
+                }
+            ]
+        };
+        trendChart.setOption(trendOption);
+
+        // 初始化 关系图谱
+        const graphChart = echarts.init(document.getElementById('graphChart'));
+        const graphOption = {
+            backgroundColor: 'transparent',
+            tooltip: {},
+            animationDurationUpdate: 1500,
+            animationEasingUpdate: 'quinticInOut',
+            series: [
+                {
+                    type: 'graph',
+                    layout: 'force',
+                    symbolSize: 40,
+                    roam: true,
+                    label: { show: true, color: '#fff' },
+                    edgeSymbol: ['circle', 'arrow'],
+                    edgeSymbolSize: [4, 10],
+                    edgeLabel: { fontSize: 10 },
+                    data: [
+                        { name: 'User_A\n(主播)', category: 0, symbolSize: 50, itemStyle: { color: '#ef4444' } },
+                        { name: 'User_B\n(收米)', category: 1, symbolSize: 40, itemStyle: { color: '#eab308' } },
+                        { name: 'User_C', category: 1 },
+                        { name: 'Wallet_0x9..', category: 2, itemStyle: { color: '#3b82f6' } },
+                        { name: 'Shop_Fake', category: 2, itemStyle: { color: '#10b981' } }
+                    ],
+                    links: [
+                        { source: 'User_A', target: 'User_B', value: '私信暗语' },
+                        { source: 'User_B', target: 'Wallet_0x9..', value: 'USDT转账' },
+                        { source: 'User_A', target: 'User_C', value: '打赏' },
+                        { source: 'User_C', target: 'Shop_Fake', value: '虚假退款' },
+                        { source: 'Shop_Fake', target: 'Wallet_0x9..', value: '资金归集' }
+                    ],
+                    lineStyle: {
+                        color: 'source',
+                        curveness: 0.3
+                    },
+                    force: {
+                        repulsion: 300,
+                        edgeLength: 100
+                    }
+                }
+            ]
+        };
+        graphChart.setOption(graphOption);
+
+        // 窗口大小改变时重绘
+        window.addEventListener('resize', () => {
+            riskMapChart.resize();
+            trendChart.resize();
+            graphChart.resize();
+        });
+
+    </script>
+</body>
+</html>
